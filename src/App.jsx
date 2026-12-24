@@ -1,9 +1,24 @@
 import Sidebar from './components/layout/Sidebar.jsx';
 import Topbar from './components/layout/Topbar.jsx';
+import PcTable from './components/PcTable.jsx';
 import { usePcStore } from './store/usePcStore.js';
 
 export default function App() {
-  const { role, setRole, computers } = usePcStore();
+  const { role, setRole } = usePcStore();
+
+  // Детали/формы будут подключены на следующих шагах; пока логируем вызовы.
+  const handleOpenDetails = (pc) => {
+    console.info('Открыть детали ПК:', pc.inventory);
+  };
+  const handleAddComputer = () => {
+    console.info('Форма добавления ПК будет на следующем шаге');
+  };
+  const handleEditComputer = (pc) => {
+    console.info('Редактирование ПК:', pc.inventory);
+  };
+  const handleAddService = (pc) => {
+    console.info('Добавление обслуживания для ПК:', pc.inventory);
+  };
 
   return (
     <div className="flex h-screen overflow-hidden bg-background font-sans text-ink">
@@ -12,17 +27,14 @@ export default function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         <TopbarHolder role={role} onRoleChange={setRole} />
 
-        {/* Основная область — заглушка до следующего шага */}
+        {/* Главный экран «Компьютеры» */}
         <main className="flex-1 overflow-y-auto p-6">
-          <section className="rounded-xl border border-line bg-surface p-8 shadow-card">
-            <h2 className="text-base font-semibold text-ink">Раздел «Компьютеры»</h2>
-            <p className="mt-2 text-sm text-muted">
-              Таблица компьютеров, панель инструментов и фильтры будут добавлены на следующем шаге.
-            </p>
-            <p className="mt-4 text-sm text-ink">
-              Всего ПК в базе: <span className="font-semibold">{computers.length}</span>
-            </p>
-          </section>
+          <PcTable
+            onOpenDetails={handleOpenDetails}
+            onAddComputer={handleAddComputer}
+            onEditComputer={handleEditComputer}
+            onAddService={handleAddService}
+          />
         </main>
       </div>
     </div>
