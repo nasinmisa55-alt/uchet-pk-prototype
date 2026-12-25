@@ -1,14 +1,20 @@
+import { useState } from 'react';
 import Sidebar from './components/layout/Sidebar.jsx';
 import Topbar from './components/layout/Topbar.jsx';
 import PcTable from './components/PcTable.jsx';
-import { usePcStore } from './store/usePcStore.js';
+import PcDetailsDrawer from './components/PcDetailsDrawer.jsx';
+import { usePcStore, getComputerById } from './store/usePcStore.js';
 
 export default function App() {
   const { role, setRole } = usePcStore();
+  const [detailsPcId, setDetailsPcId] = useState(null);
 
-  // Детали/формы будут подключены на следующих шагах; пока логируем вызовы.
+  // Держим id, а не объект — панель всегда показывает актуальные данные
+  // (например, обновлённую историю после добавления обслуживания).
+  const detailsPc = detailsPcId ? getComputerById(detailsPcId) : null;
+
   const handleOpenDetails = (pc) => {
-    console.info('Открыть детали ПК:', pc.inventory);
+    setDetailsPcId(pc.id);
   };
   const handleAddComputer = () => {
     console.info('Форма добавления ПК будет на следующем шаге');
@@ -37,6 +43,15 @@ export default function App() {
           />
         </main>
       </div>
+
+      {/* Панель деталей ПК (720px) */}
+      {detailsPc && (
+        <PcDetailsDrawer
+          pc={detailsPc}
+          onClose={() => setDetailsPcId(null)}
+          onEditComputer={handleEditComputer}
+        />
+      )}
     </div>
   );
 }
