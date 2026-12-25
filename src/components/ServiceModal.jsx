@@ -1,160 +1,197 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { X } from 'lucide-react';
-import { SERVICE_TYPES } from '../data/mockComputers.js';
 
-// Статусы записи об обслуживании (для вкладки «История обслуживания»)
-export const SERVICE_STATUSES = ['Запланировано', 'Выполнено', 'Требует запчастей'];
+const DEFAULT_TYPES = [
+  'профилактика',
+  'замена комплектующего',
+  'ремонт',
+  'обновление ПО'
+];
 
-const SERVICE_STATUS_STYLES = {
-  'Запланировано': 'bg-blue-50 text-primary border-blue-200',
-  'Выполнено': 'bg-green-50 text-success border-green-200',
-  'Требует запчастей': 'bg-amber-50 text-warning border-amber-200',
-};
+const RECORD_STATUSES = [
+  'Запланировано',
+  'Выполнено',
+  'Требует запчастей'
+];
 
-export function ServiceStatusBadge({ status }) {
-  return (
-    <span
-      className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${
-        SERVICE_STATUS_STYLES[status] || 'bg-slate-100 text-muted border-line'
-      }`}
-    >
-      {status || '—'}
-    </span>
-  );
-}
-
-// Модальное окно добавления обслуживания (560px).
-// Полная валидация — на следующей итерации; здесь сохранение через addServiceRecord.
 export default function ServiceModal({ pc, onClose, onSave }) {
+  const today = new Date().toISOString().slice(0, 10);
+
   const [form, setForm] = useState({
-    date: new Date().toISOString().slice(0, 10),
-    type: SERVICE_TYPES[0],
-    performer: '',
+    date: today,
+    workType: 'профилактика',
+    executor: '',
     description: '',
     cost: '',
-    status: 'Запланировано',
+    status: 'Выполнено'
   });
+  const [error, setError] = useState('');
 
-  const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const updateField = (name, value) => {
+    setForm((prev) => ({ ...prev, [name]: value }));
+    if (error) setError('');
+  };
 
-  const handleSubmit = () => {
-    const record = {
-      date: form.date,
-      type: form.type,
-      performer: form.performer.trim(),
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setError('');
+
+    const payload = {
+      date: form.date.trim(),
+      workType: form.workType,
+      executor: form.executor.trim(),
       description: form.description.trim(),
-      cost: Number(form.cost) || 0,
-      status: form.status,
+      cost: form.cost === '' ? 0 : Number(form.cost),
+      status: form.status
     };
-    onSave(pc.id, record);
-    onClose();
+
+    if (
+      !payload.date ||
+      !payload.workType ||
+      !payload.executor ||
+      !payload.description ||
+      Number.isNaN(payload.cost) ||
+      payload.cost < 0
+    ) {
+      setError('Проверьте заполнение обязательных полей и корректность стоимости');
+      return;
+    }
+
+    const result = onSave(payload);
+    if (result && result.ok === false) {
+      setError(result.error || 'Не удалось сохранить запись. Попробуйте позже');
+    }
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Добавить обслуживание"
-    >
-      {/* затемнение фона 40% */}
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-
-      <div className="relative w-[560px] max-w-full rounded-xl border border-line bg-surface shadow-xl">
-        <div className="flex h-16 items-center justify-between border-b border-line px-6">
-          <h3 className="text-base font-semibold text-ink">Добавить обслуживание</h3>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-[560px] border border-[#E2E8F0]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0]">
+          <div>
+            <h3 className="text-lg font-semibold text-[#0F172A]">
+              Добавить обслуживание
+            </h3>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              {pc?.invNumber} · Аудитория {pc?.room}
+            </p>
+          </div>
           <button
             type="button"
             onClick={onClose}
+            className="p-1.5 rounded-lg text-[#64748B] hover:bg-[#F1F5F9]"
             aria-label="Закрыть"
-            className="rounded-lg p-2 text-muted transition-colors hover:bg-background hover:text-ink"
           >
-            <X size={18} />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="grid gap-4 p-6">
-          <div className="grid grid-cols-2 gap-4">
-            <label className="grid gap-2 text-sm">
-              <span className="font-medium text-ink">Дата *</span>
-              <input
-                type="date"
-                value={form.date}
-                onChange={setField('date')}
-                className="input-base"
-              />
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {error && (
+            <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-[#DC2626]">
+              {error}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-sm font-medium text-[#0F172A] mb-1">
+              Дата *
             </label>
-            <label className="grid gap-2 text-sm">
-              <span className="font-medium text-ink">Тип работ *</span>
-              <select value={form.type} onChange={setField('type')} className="input-base bg-surface">
-                {SERVICE_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <input
+              type="date"
+              value={form.date}
+              onChange={(e) => updateField('date', e.target.value)}
+              className="input-base"
+              required
+            />
           </div>
 
-          <label className="grid gap-2 text-sm">
-            <span className="font-medium text-ink">Исполнитель *</span>
+          <div>
+            <label className="block text-sm font-medium text-[#0F172A] mb-1">
+              Тип работ *
+            </label>
+            <select
+              value={form.workType}
+              onChange={(e) => updateField('workType', e.target.value)}
+              className="input-base"
+            >
+              {DEFAULT_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-[#0F172A] mb-1">
+              Исполнитель *
+            </label>
             <input
               type="text"
-              value={form.performer}
-              onChange={setField('performer')}
+              value={form.executor}
+              onChange={(e) => updateField('executor', e.target.value)}
               placeholder="ФИО исполнителя"
               className="input-base"
+              required
             />
-          </label>
+          </div>
 
-          <label className="grid gap-2 text-sm">
-            <span className="font-medium text-ink">Описание *</span>
+          <div>
+            <label className="block text-sm font-medium text-[#0F172A] mb-1">
+              Описание *
+            </label>
             <textarea
               rows={3}
               value={form.description}
-              onChange={setField('description')}
-              placeholder="Что было выполнено"
-              className="input-base resize-y"
+              onChange={(e) => updateField('description', e.target.value)}
+              placeholder="Что было сделано или запланировано"
+              className="input-base resize-none"
+              required
             />
-          </label>
+          </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <label className="grid gap-2 text-sm">
-              <span className="font-medium text-ink">Стоимость, ₽</span>
+            <div>
+              <label className="block text-sm font-medium text-[#0F172A] mb-1">
+                Стоимость, ₽
+              </label>
               <input
                 type="number"
-                min={0}
+                min="0"
+                step="0.01"
                 value={form.cost}
-                onChange={setField('cost')}
+                onChange={(e) => updateField('cost', e.target.value)}
                 placeholder="0"
                 className="input-base"
               />
-            </label>
-            <label className="grid gap-2 text-sm">
-              <span className="font-medium text-ink">Статус</span>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-[#0F172A] mb-1">
+                Статус
+              </label>
               <select
                 value={form.status}
-                onChange={setField('status')}
-                className="input-base bg-surface"
+                onChange={(e) => updateField('status', e.target.value)}
+                className="input-base"
               >
-                {SERVICE_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
+                {RECORD_STATUSES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
           </div>
-        </div>
 
-        <div className="flex justify-end gap-2 border-t border-line px-6 py-4">
-          <button type="button" onClick={onClose} className="btn-secondary">
-            Отмена
-          </button>
-          <button type="button" onClick={handleSubmit} className="btn-primary">
-            Сохранить
-          </button>
-        </div>
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <button type="button" onClick={onClose} className="btn-secondary">
+              Отмена
+            </button>
+            <button type="submit" className="btn-primary">
+              Сохранить
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
